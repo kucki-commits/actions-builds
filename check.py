@@ -20,7 +20,7 @@ browsers = ["google-chrome", "chromium", "chrome", "msedge",
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"]
 browser = os.environ.get("BROWSER")
 if browser and any(c in browser for c in "*?["):
-    browser = next(iter(glob.glob(browser)), None)
+    browser = next(iter(glob.glob(browser, recursive=True)), None)
 if not browser:
     browser = next((shutil.which(name) for name in browsers if shutil.which(name)), None)
 if not browser:
