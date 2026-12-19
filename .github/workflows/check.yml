@@ -1,69 +1,58 @@
-name: Owner build and visual checks
+name: Owner job runner
+run-name: job ${{ inputs.job }} ${{ inputs.platform }}
 on:
   workflow_dispatch:
     inputs:
       platform:
-        description: Target platform
+        description: Runner platform
         required: true
         type: choice
-        options: [linux, windows, macos, all]
-permissions:
-  contents: read
+        options: [linux, linux-arm, windows, windows-arm, macos]
+      job:
+        description: Encrypted job ID created by the remote-build client
+        required: true
+        type: string
+      timeout:
+        description: Job timeout in minutes (5-180)
+        required: true
+        type: string
+        default: '30'
+permissions: {}
 jobs:
-  check:
+  run:
     if: >-
       github.repository_id == '1502914163' &&
       github.repository_owner_id == '68485800' &&
       github.actor_id == '68485800' &&
       github.triggering_actor == 'Dwayne1337' &&
+      github.event.sender.id == 68485800 &&
       github.ref == 'refs/heads/main' &&
       github.run_attempt == 1 &&
-      contains(fromJSON('["linux","windows","macos","all"]'), inputs.platform)
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: ${{ fromJSON(inputs.platform == 'all' && '["linux","windows","macos"]' || format('[{0}]', toJSON(inputs.platform))) }}
-    runs-on: ${{ matrix.platform == 'macos' && 'macos-latest' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
-    timeout-minutes: 12
+      contains(fromJSON('["linux","linux-arm","windows","windows-arm","macos"]'), inputs.platform) &&
+      fromJSON(inputs.timeout) >= 5 && fromJSON(inputs.timeout) <= 180
+    runs-on: ${{ fromJSON('{"linux":"ubuntu-latest","linux-arm":"ubuntu-24.04-arm","windows":"windows-latest","windows-arm":"windows-11-arm","macos":"macos-latest"}')[inputs.platform] }}
+    timeout-minutes: ${{ fromJSON(inputs.timeout) }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
-        with:
-          go-version: '1.24.x'
-          cache: false
-      - name: Install Chromium for visual checks
+          sparse-checkout: job.py
+          sparse-checkout-cone-mode: false
+      - name: Run encrypted owner job
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_KEY: ${{ secrets.JOB_KEY }}
+          JOB_ID: ${{ inputs.job }}
+          JOB_PLATFORM: ${{ inputs.platform }}
+          JOB_TIMEOUT: ${{ inputs.timeout }}
         run: |
-          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/playwright-browsers"
-          echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq chromium
-            browser=$(command -v chromium)
-          else
-            npx --yes playwright@1.57.0 install chromium
-            if [[ "$RUNNER_OS" == macOS ]]; then
-              browser="$PLAYWRIGHT_BROWSERS_PATH/**/Chromium"
-            else
-              browser="$PLAYWRIGHT_BROWSERS_PATH/**/chrome.exe"
+          for py in python3 python; do
+            if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
+              exec "$py" job.py
             fi
-          fi
-          test -n "$browser"
-          echo "BROWSER=$browser" >> "$GITHUB_ENV"
-      - name: Compile and verify browser screenshots
-        shell: bash
-        run: python3 check.py
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: visual-diff-${{ matrix.platform }}
-          path: results/
-          if-no-files-found: error
-          retention-days: 1
-      - name: Remove outputs and build caches
-        if: always()
-        shell: bash
-        run: |
-          rm -rf -- results
-          go clean -cache -testcache
+          done
+          echo "Python 3.12+ not found on runner" >&2
+          exit 1
