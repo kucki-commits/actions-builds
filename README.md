@@ -1,6 +1,6 @@
 # Owner-only GitHub Actions job runner
 
-This repository hosts a single manual GitHub Actions workflow (`.github/workflows/check.yml`) and runner script (`job.py`) locked exclusively to repository owner `Dwayne1337` (account ID `68485800`).
+This repository hosts a manual GitHub Actions workflow (`.github/workflows/check.yml`) and runner script (`job.py`) locked exclusively to repository owner `Dwayne1337` (account ID `68485800`).
 
 ## Security model
 
@@ -43,3 +43,14 @@ First-time key setup on the Mac stores a random 256-bit key in the macOS login K
 ```sh
 python3 "$SKILL_DIR/scripts/github_run.py" --setup
 ```
+
+## Developer ID signing
+
+The separate `sign-macos.yml` workflow signs a reviewed, self-contained macOS app with no nested code or symlinks. It runs only on the first owner dispatch from main. It never runs the app or any build command. The general job runner has no access to the signing environment.
+
+1. Restrict the `macos-signing` environment to the main branch before adding credentials. Use only environment secrets `MACOS_DEVELOPER_ID_P12` (base64 of a password-protected PKCS#12 containing one Developer ID Application identity) and `MACOS_DEVELOPER_ID_PASSWORD`. Never use repository secrets or job payloads for these values.
+2. Upload the reviewed ZIP containing one ad-hoc signed app as `unsigned.zip` to a new draft release. Keep it private. Dispatch the signing workflow with the numeric draft ID and the original ZIP's SHA-256 from the trusted build.
+3. Download `signed.zip` from that draft, compare its SHA-256 with the workflow output, and verify the extracted app with `codesign --verify --deep --strict --verbose=2` and `codesign -dv --verbose=4`. Confirm the expected Developer ID and team.
+4. Delete the draft and remove both one-time environment secrets after the run, including on failure. Never publish the draft.
+
+This workflow uses a temporary keychain and a secure timestamp. Notarization is a separate step. Draft attachments are accessible to repository writers. The general runner's automatic encrypted transfer and cleanup apply only to its own jobs.

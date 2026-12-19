@@ -1,0 +1,64 @@
+name: Sign reviewed macOS app
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Numeric ID of a private draft containing unsigned.zip
+        required: true
+        type: string
+      sha256:
+        description: Independently verified SHA-256 of unsigned.zip
+        required: true
+        type: string
+
+permissions: {}
+jobs:
+  sign:
+    if: >-
+      github.repository_id == '1502914163' &&
+      github.repository_owner_id == '68485800' &&
+      github.actor_id == '68485800' &&
+      github.triggering_actor == 'Dwayne1337' &&
+      github.event.sender.id == 68485800 &&
+      github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1
+    environment: macos-signing
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      RELEASE_ID: ${{ inputs.release_id }}
+      EXPECTED_SHA: ${{ inputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: sign-macos.sh
+          sparse-checkout-cone-mode: false
+      - name: Fetch and verify the owner-selected app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_ID" =~ ^[1-9][0-9]*$ && "$EXPECTED_SHA" =~ ^[a-f0-9]{64}$ ]]
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '
+            select(.draft == true) | .assets[] | select(.name == "unsigned.zip") | .id')
+          [[ "$asset" =~ ^[1-9][0-9]*$ ]]
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$RUNNER_TEMP/unsigned.zip"
+          bash sign-macos.sh prepare
+      - name: Sign in a temporary keychain
+        env:
+          P12_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_PASSWORD }}
+        run: bash sign-macos.sh sign
+      - name: Return the signed app to the same draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.draft')" == true ]]
+          curl --silent --show-error --fail --output /dev/null \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/zip' \
+            --data-binary "@$RUNNER_TEMP/signed.zip" \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=signed.zip"
