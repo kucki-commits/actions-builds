@@ -45,9 +45,9 @@ jobs:
           else
             npx --yes playwright@1.57.0 install chromium
             if [[ "$RUNNER_OS" == macOS ]]; then
-              browser=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -path '*/Chromium.app/Contents/MacOS/Chromium' -print -quit)
+              browser=$(find "$PLAYWRIGHT_BROWSERS_PATH" -print | grep -E '/(Chromium|chrome)$' | head -n 1)
             else
-              browser=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome.exe -print -quit)
+              browser=$(find "$PLAYWRIGHT_BROWSERS_PATH" -print | grep -E '/chrome\.exe$' | head -n 1)
             fi
           fi
           test -n "$browser"

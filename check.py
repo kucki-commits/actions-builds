@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import glob
 import tempfile
+import sys
+import time
 
 out = Path("results").resolve()
 out.mkdir(exist_ok=True)
@@ -30,17 +32,24 @@ if not browser:
     raise SystemExit("Install Chrome, Chromium or Edge to render fixtures")
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
-    for name, x in [("before", 64), ("after", 96)]:
-        page = root / (name + ".html")
-        page.write_text(f"""<!doctype html><style>
-        body {{margin:0;background:#131f37}}
-        div {{position:absolute;top:48px;left:{x}px;width:128px;height:96px;background:#48dfb8}}
-        </style><div></div>""", encoding="utf-8")
-        subprocess.run([browser, "--headless", "--disable-gpu", "--no-first-run",
-                        "--no-default-browser-check", "--disable-background-networking",
-                        "--force-device-scale-factor=1", "--window-size=640,480",
-                        f"--user-data-dir={root / name}", f"--screenshot={out / (name + '.png')}",
-                        page.as_uri()], check=True, timeout=90)
+    server = subprocess.Popen([sys.executable, "-m", "http.server", "8765", "--bind", "127.0.0.1"],
+                              cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(0.3)
+    try:
+        for name, x in [("before", 64), ("after", 96)]:
+            page = root / (name + ".html")
+            page.write_text(f"""<!doctype html><style>
+            body {{margin:0;background:#131f37}}
+            div {{position:absolute;top:48px;left:{x}px;width:128px;height:96px;background:#48dfb8}}
+            </style><div></div>""", encoding="utf-8")
+            subprocess.run([browser, "--headless", "--disable-gpu", "--no-first-run",
+                            "--no-default-browser-check", "--disable-background-networking",
+                            "--no-sandbox", "--force-device-scale-factor=1", "--window-size=640,480",
+                            f"--user-data-dir={root / name}", f"--screenshot={out / (name + '.png')}",
+                            f"http://127.0.0.1:8765/{name}.html"], check=True, timeout=90)
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
 for name, count in [("before", 0), ("after", 6144)]:
     result = subprocess.run([str(binary), "before.png", name + ".png", name + "-diff.png"],
                             cwd=out, capture_output=True, text=True, timeout=30)
