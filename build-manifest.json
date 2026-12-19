@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "project": "actions-builds",
+  "platforms": [
+    "linux"
+  ],
+  "groups": [],
+  "signing": "No signing required for these checks.",
+  "checks": [
+    {
+      "name": "syntax-linux",
+      "platform": "linux",
+      "level": "syntax",
+      "toolchains": {
+        "python": "3",
+        "bash": "runner"
+      },
+      "command": "python3 -m compileall -q -x '/(node_modules|[.]git|[.]venv)/' . && find . -type f '(' -name '*.sh' -o -name '*.command' ')' -print0 | xargs -0 -n1 bash -n"
+    }
+  ]
+}
