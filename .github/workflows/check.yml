@@ -1,0 +1,46 @@
+name: Owner build and visual checks
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target platform
+        required: true
+        type: choice
+        options: [linux, windows, macos, all]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: >-
+      github.repository_id == '1502914163' &&
+      github.repository_owner_id == '68485800' &&
+      github.actor_id == '68485800' &&
+      github.triggering_actor == 'Dwayne1337' &&
+      github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 &&
+      contains(fromJSON('["linux","windows","macos","all"]'), inputs.platform)
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'all' && '["linux","windows","macos"]' || format('[{0}]', toJSON(inputs.platform))) }}
+    runs-on: ${{ matrix.platform == 'macos' && 'macos-latest' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile and verify browser screenshots
+        shell: bash
+        run: python3 check.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: visual-diff-${{ matrix.platform }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove outputs and build caches
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- results
+          go clean -cache -testcache
