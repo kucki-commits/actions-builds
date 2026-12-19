@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 import shutil
 import subprocess
+import glob
 import tempfile
 
 out = Path("results").resolve()
@@ -15,7 +16,16 @@ browsers = ["google-chrome", "chromium", "chrome", "msedge",
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"]
-browser = next((shutil.which(name) for name in browsers if shutil.which(name)), None)
+browser = os.environ.get("BROWSER")
+if browser and any(c in browser for c in "*?["):
+    browser = next(iter(glob.glob(browser)), None)
+if not browser:
+    browser = next((shutil.which(name) for name in browsers if shutil.which(name)), None)
+if not browser:
+    candidates = []
+    for pattern in ("**/chrome", "**/chrome.exe", "**/Chromium", "**/msedge.exe"):
+        candidates += glob.glob(str(Path.home() / ".cache" / "ms-playwright" / pattern), recursive=True)
+    browser = next((p for p in candidates if os.access(p, os.X_OK)), None)
 if not browser:
     raise SystemExit("Install Chrome, Chromium or Edge to render fixtures")
 with tempfile.TemporaryDirectory() as temp:

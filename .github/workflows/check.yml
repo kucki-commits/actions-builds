@@ -29,6 +29,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Install Chromium for visual checks
+        shell: bash
+        run: npx --yes playwright@1.52.0 install chromium
       - name: Compile and verify browser screenshots
         shell: bash
         run: python3 check.py
