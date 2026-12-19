@@ -31,7 +31,11 @@ jobs:
           persist-credentials: false
       - name: Install Chromium for visual checks
         shell: bash
-        run: npx --yes playwright@1.52.0 install chromium
+        run: |
+          npx --yes playwright@1.52.0 install chromium
+          browser=$(find "$HOME/.cache/ms-playwright" -type f \( -name chrome -o -name chrome.exe \) -perm -111 -print -quit)
+          test -n "$browser"
+          echo "BROWSER=$browser" >> "$GITHUB_ENV"
       - name: Compile and verify browser screenshots
         shell: bash
         run: python3 check.py
