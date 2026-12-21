@@ -1,15 +1,15 @@
 # Owner-only GitHub Actions job runner
 
-This repository hosts a manual GitHub Actions workflow (`.github/workflows/check.yml`) and runner script (`job.py`) locked exclusively to repository owner `Dwayne1337` (account ID `68485800`).
+This repository hosts a manual GitHub Actions workflow (`.github/workflows/check.yml`) and runner script (`job.py`) locked exclusively to repository owner `kucki-commits` (account ID `371821928`).
 
 ## Security model
 
 - **Owner-only execution**: the workflow only accepts `workflow_dispatch` runs where:
-  - `github.repository_id == '1502914163'`
-  - `github.repository_owner_id == '68485800'`
-  - `github.actor_id == '68485800'`
-  - `github.triggering_actor == 'Dwayne1337'`
-  - `github.event.sender.id == 68485800`
+  - `github.repository_id == '1505542754'`
+  - `github.repository_owner_id == '371821928'`
+  - `github.actor_id == '371821928'`
+  - `github.triggering_actor == 'kucki-commits'`
+  - `github.event.sender.id == 371821928`
   - `github.ref == 'refs/heads/main'`
   - `github.run_attempt == 1`
 - **Encrypted payloads and outputs**: jobs are packed, encrypted with `JOB_KEY` (AES-256-CBC + PBKDF2-SHA256 + HMAC-SHA256), and attached to a private draft release. Command stdout/stderr is never written to public Actions logs; it is returned in an encrypted result bundle alongside `$JOB_OUT` artifacts.

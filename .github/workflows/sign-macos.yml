@@ -15,11 +15,11 @@ permissions: {}
 jobs:
   sign:
     if: >-
-      github.repository_id == '1502914163' &&
-      github.repository_owner_id == '68485800' &&
-      github.actor_id == '68485800' &&
-      github.triggering_actor == 'Dwayne1337' &&
-      github.event.sender.id == 68485800 &&
+      github.repository_id == '1505542754' &&
+      github.repository_owner_id == '371821928' &&
+      github.actor_id == '371821928' &&
+      github.triggering_actor == 'kucki-commits' &&
+      github.event.sender.id == 371821928 &&
       github.ref == 'refs/heads/main' &&
       github.run_attempt == 1
     environment: macos-signing
