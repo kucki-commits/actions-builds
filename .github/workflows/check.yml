@@ -49,7 +49,7 @@ jobs:
           JOB_TIMEOUT: ${{ inputs.timeout }}
         run: |
           for py in python3 python; do
-            if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; raise SystemExit(0 if sys.version_info >= 3.12 else 1)' 2>/dev/null; then
+            if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
               exec "$py" job.py
             fi
           done
