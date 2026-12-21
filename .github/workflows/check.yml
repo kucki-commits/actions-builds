@@ -19,14 +19,6 @@ on:
         default: '30'
 permissions: {}
 jobs:
-  run: |
-          echo "repository=${GITHUB_REPOSITORY}"
-          echo "actor_id=${ACTOR_ID}"
-          echo "triggering_actor=${TRIGGERING_ACTOR}"
-          echo "event_sender_id=${SENDER_ID}"
-          echo "ref=${REF_NAME}"
-          echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
-
   run:
     if: >-
       github.repository_id == '1505542754' &&
