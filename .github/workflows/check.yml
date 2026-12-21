@@ -19,25 +19,7 @@ on:
         default: '30'
 permissions: {}
 jobs:
-  diagnostics:
-    # Owner-only visibility into dispatch context. This contains no secrets or payload data.
-    if: >-
-      github.repository_id == '1505542754' &&
-      github.repository_owner_id == '371821928' &&
-      github.actor_id == '371821928' &&
-      github.triggering_actor == 'kucki-commits' &&
-      github.ref == 'refs/heads/main' &&
-      github.run_attempt == 1
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Record dispatch guard context
-        env:
-          SENDER_ID: ${{ github.event.sender.id }}
-          ACTOR_ID: ${{ github.actor_id }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          REF_NAME: ${{ github.ref }}
-        run: |
+  run: |
           echo "repository=${GITHUB_REPOSITORY}"
           echo "actor_id=${ACTOR_ID}"
           echo "triggering_actor=${TRIGGERING_ACTOR}"
