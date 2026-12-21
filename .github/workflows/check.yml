@@ -25,7 +25,6 @@ jobs:
       github.repository_owner_id == '371821928' &&
       github.actor_id == '371821928' &&
       github.triggering_actor == 'kucki-commits' &&
-      github.event.sender.id == 371821928 &&
       github.ref == 'refs/heads/main' &&
       github.run_attempt == 1 &&
       contains(fromJSON('["linux","linux-arm","windows","windows-arm","macos"]'), inputs.platform) &&
@@ -50,7 +49,7 @@ jobs:
           JOB_TIMEOUT: ${{ inputs.timeout }}
         run: |
           for py in python3 python; do
-            if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
+            if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; raise SystemExit(0 if sys.version_info >= 3.12 else 1)' 2>/dev/null; then
               exec "$py" job.py
             fi
           done
