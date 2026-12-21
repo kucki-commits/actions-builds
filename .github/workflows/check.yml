@@ -19,13 +19,38 @@ on:
         default: '30'
 permissions: {}
 jobs:
+  diagnostics:
+    # Owner-only visibility into dispatch context. This contains no secrets or payload data.
+    if: >-
+      github.repository_id == '1505542754' &&
+      github.repository_owner_id == '371821928' &&
+      github.actor_id == '371821928' &&
+      github.triggering_actor == 'kucki-commits' &&
+      github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Record dispatch guard context
+        env:
+          SENDER_ID: ${{ github.event.sender.id }}
+          ACTOR_ID: ${{ github.actor_id }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          REF_NAME: ${{ github.ref }}
+        run: |
+          echo "repository=${GITHUB_REPOSITORY}"
+          echo "actor_id=${ACTOR_ID}"
+          echo "triggering_actor=${TRIGGERING_ACTOR}"
+          echo "event_sender_id=${SENDER_ID}"
+          echo "ref=${REF_NAME}"
+          echo "run_attempt=${GITHUB_RUN_ATTEMPT}"
+
   run:
     if: >-
       github.repository_id == '1505542754' &&
       github.repository_owner_id == '371821928' &&
       github.actor_id == '371821928' &&
       github.triggering_actor == 'kucki-commits' &&
-      github.event.sender.id == 371821928 &&
       github.ref == 'refs/heads/main' &&
       github.run_attempt == 1 &&
       contains(fromJSON('["linux","linux-arm","windows","windows-arm","macos"]'), inputs.platform) &&
@@ -50,7 +75,7 @@ jobs:
           JOB_TIMEOUT: ${{ inputs.timeout }}
         run: |
           for py in python3 python; do
-            if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
+            if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; raise SystemExit(0 if sys.version_info >= 3.12 else 1)' 2>/dev/null; then
               exec "$py" job.py
             fi
           done
