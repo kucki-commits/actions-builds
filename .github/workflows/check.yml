@@ -29,7 +29,7 @@ jobs:
       github.run_attempt == 1 &&
       contains(fromJSON('["linux","linux-arm","windows","windows-arm","macos"]'), inputs.platform) &&
       fromJSON(inputs.timeout) >= 5 && fromJSON(inputs.timeout) <= 180
-    runs-on: ${{ fromJSON('{"linux":"ubuntu-latest","linux-arm":"ubuntu-24.04-arm","windows":"windows-latest","windows-arm":"windows-11-arm","macos":"macos-latest"}')[inputs.platform] }}
+    runs-on: ${{ fromJSON('{"linux":"ubuntu-latest","linux-arm":"ubuntu-24.04-arm","windows":"windows-latest","windows-arm":"windows-11-arm","macos":"macos-26"}')[inputs.platform] }}
     timeout-minutes: ${{ fromJSON(inputs.timeout) }}
     permissions:
       contents: write
