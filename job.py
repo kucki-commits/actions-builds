@@ -164,7 +164,11 @@ def stop_tree(process):
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)],
                            capture_output=True, timeout=10, check=True)
         except (OSError, subprocess.SubprocessError):
-            process.kill()
+            try:
+                process.kill()
+            except OSError:
+                # The bounded wait below determines whether the process exited.
+                pass
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)
