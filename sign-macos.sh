@@ -8,7 +8,8 @@ if [[ ${1:-} == prepare ]]; then
     printf '%s  unsigned.zip\n' "$EXPECTED_SHA" | shasum -a 256 -c -
     mkdir input
     ditto -x -k unsigned.zip input
-    [[ -z "$(find input -type l -print -quit)" ]]
+    link=$(find input -type l -print -quit)
+    [[ -z "$link" ]]
     apps=(input/*.app)
     [[ ${#apps[@]} == 1 && -d "${apps[0]}" ]]
     codesign --verify --deep --strict "${apps[0]}"
