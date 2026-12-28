@@ -41,17 +41,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def api(method, url, token, body=None, headers=None, data=None, accept="application/vnd.github+json"):
-    request = urllib.request.Request(url if url.startswith("https://") else API + url, method=method)
+def api(path, token):
+    request = urllib.request.Request(API + path)
     request.add_header("Authorization", f"Bearer {token}")
-    request.add_header("Accept", accept)
+    request.add_header("Accept", "application/vnd.github+json")
     request.add_header("X-GitHub-Api-Version", "2022-11-28")
-    for key, value in (headers or {}).items():
-        request.add_header(key, value)
-    if body is not None:
-        data = json.dumps(body).encode()
-        request.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(request, data=data, timeout=300) as response:
+    with urllib.request.urlopen(request, timeout=300) as response:
         payload = response.read()
     return json.loads(payload) if payload else None
 
@@ -147,10 +142,7 @@ def decrypt(source, destination, key):
 
 def extract(archive, destination):
     with tarfile.open(archive, "r:gz") as bundle:
-        try:
-            bundle.extractall(destination, filter="data")
-        except TypeError:
-            raise SystemExit("This runner's Python lacks safe tar extraction")
+        bundle.extractall(destination, filter="data")
 
 
 def shell_command(shell, command):
@@ -168,7 +160,15 @@ def shell_command(shell, command):
 
 def stop_tree(process):
     if os.name == "nt":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        try:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                           capture_output=True, timeout=10, check=True)
+        except (OSError, subprocess.SubprocessError):
+            try:
+                process.kill()
+            except OSError:
+                # The bounded wait below determines whether the process exited.
+                pass
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)
@@ -182,19 +182,25 @@ def run(spec, source, out, log_path, deadline):
     env = {k: v for k, v in os.environ.items() if k not in SECRET_ENV}
     env.update({str(k): str(v) for k, v in spec.get("env", {}).items()})
     env.update({"JOB_SRC": slash(source), "JOB_OUT": slash(out), "CI": "true"})
-    budget = max(30, deadline - time.monotonic())
     started = time.monotonic()
     timed_out = False
     with open(log_path, "wb") as handle:
+        if started >= deadline:
+            handle.write(b"[runner] Command budget exhausted before launch.\n")
+            return -1, True, 0.0
         kwargs = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         process = subprocess.Popen(shell_command(shell, spec["command"]), cwd=source, env=env,
                                    stdin=subprocess.DEVNULL, stdout=handle, stderr=subprocess.STDOUT, **kwargs)
         try:
-            code = process.wait(timeout=budget)
+            code = process.wait(timeout=max(0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:
             timed_out = True
             stop_tree(process)
-            code = process.wait()
+            try:
+                code = process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                handle.write(b"[runner] Process still running after termination request.\n")
+                code = -1
         if not timed_out and os.name != "nt":
             stop_tree(process)  # Reap background processes left by the command.
     return code, timed_out, time.monotonic() - started
@@ -215,7 +221,7 @@ def main():
 
     name = f"job-{job_id}"
     release = next((r for page in range(1, 6)
-                    for r in api("GET", f"/repos/{repo}/releases?per_page=100&page={page}", token)
+                    for r in api(f"/repos/{repo}/releases?per_page=100&page={page}", token)
                     if r.get("draft") and r.get("name") == name), None)
     if not release:
         raise SystemExit("Job release not found")
